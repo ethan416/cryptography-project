@@ -1,13 +1,16 @@
 #!/usr/bin/python3
 
-# Run me like this:
-# $ python3 len_ext_attack.py "https://cryptoproject.gtinfosec.org/GTusername/lengthextension/api?token=....&command=...."
-# or select "Length Extension" from the VS Code debugger
 
 import sys
 from urllib.parse import quote
 from pysha256 import sha256, padding
 
+"""
+Length Extension Attack Demonstration
+
+Exploits the Merkle–Damgård construction of SHA-256 to append data to a
+signed message (hash(secret || message)) without knowing the secret key.
+"""
 
 class URL:
     def __init__(self, url: str):
@@ -31,12 +34,37 @@ def main():
 
     url = URL(sys.argv[1])
 
+    # Need to find the length of the original message
+    message_length = 8 + len(url.suffix.encode())  
+
+    # Finding the length of the padded message
+    padded_message_len = (message_length + len(padding(message_length)))
+
+    # creation of new sha256 at state of original token
+    h2 = sha256 (
+        state = bytes.fromhex(url.token), 
+        count = padded_message_len
+    )
+    
+    # Prepare for length extension
+
+    # add the new command
+    new_command = b'&command=UnlockSafes'
+
+    # use update method
+    h2.update(new_command)
+
+    # compute the hash
+    h2_token = h2.hexdigest()
+
     #
     # TODO: Modify the URL
     #
-    url.token = 'TODO'
-    url.suffix += 'TODO'
 
+    url.token = h2_token
+
+    # add padding 
+    url.suffix += quote(padding(message_length)) + new_command.decode()
     print(url)
 
 
